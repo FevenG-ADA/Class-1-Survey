@@ -1,0 +1,188 @@
+---
+title: "C1survey"
+author: "Feven Gebrekidan"
+date: "`r Sys.Date()`"
+output: html_document
+---
+ #1 Import class one survey data from our Github site (https://github.com/kijohnson/Advanced-Data-Analysis) (The dataset is called ‘Class 1 Survey Fall 2025 2.csv’), calling the R dataframe that you create C1survey.
+```{r}
+library(readr)
+library(haven)
+library(dplyr)
+C1survey_csv <-
+ read_csv("https://github.com/kijohnson/Advanced-Data-Analysis/raw/refs/heads/main/Class%201%20Survey%20Fall%202025%202.csv"
+          )
+   
+```
+
+# 2. Determine: a. the number of observations (i.e. the number of people who filled out the survey) and b. the number of variables in the dataframe.
+
+```{r}
+nrow (C1survey_csv)
+ncol(C1survey_csv)
+```
+#3  a. Rename the column variables to something shorter and that is descriptive of what the variable is about (for example like_dogs for the ‘Do you like dogs?’ question variable) and b. Display that they are renamed. Hints: You can use either the rename_with function or the names function. The list of names for time is:
+“id”, “like_cats”, “like_dogs”, “have_desert”, “slogan”, “fav_day”, “larkORowl”, “fav_food”, “fav_drink”, “fav_season”, “fav_month”, “hobby”, “program”, “specialization”, “stat_software”, “R_exp”, “coding_comfort”, “coding_length”, “top_three”, “public_health_interest”, “fav_num”, “bday”, “bmonth”, “country”, “state”, “city”, “highest_educ_level”
+
+```{r}
+names(C1survey_csv) [1:27]<- c ("id", "like_cats", "like_dogs", "have_desert", "slogan", "fav_day", "larkORowl", "fav_food", "fav_drink", "fav_season", "fav_month", "hobby", "program", "specialization", "stat_software", "R_exp", "coding_comfort", "coding_length", "top_three", "public_health_interest", "fav_num", "bday", "bmonth", "country", "state", "city", "highest_educ_level")
+```
+#4. Write code to determine and display the number of factor, integer, numerical, and character variables there are in the C1survey dataset. Suggestion: Try to ask ChatGPT for a solution if you are unsure. There is a really short answer to this but we want to see what students come up with!
+```{r}
+# Get the class of each column
+var_classes <- sapply(c1survey, class)
+
+# Show the classes
+var_classes
+
+# Show count of each type
+table(var_classes)
+```
+#5. a. Using code, check the bday and bmonth variables for any unusual or missing values (hint: use table function). If you find any, b. describe what you will do with the unusual values in a comment before or immediately following the code that does it, and c. after you have cleaned up any unusual values, find the median bday and month. *Note: please make sure that your bday and month variables are numeric before doing statistics
+```{r}
+# Clean and recode bday 
+
+# Convert all entries to character type 
+bday_raw <- as.character(C1survey_csv$bday)
+
+# Remove everything that is not a number (keeps only digits 0-9 and drops text, punctuation)
+bday_digits <- gsub("[^0-9]", "", bday_raw)
+
+# Convert the cleaned strings to integers
+bday_clean <- suppressWarnings(as.integer(bday_digits))
+
+# Replace any invalid values (not 1–31) with NA
+bday_clean[ bday_clean < 1 | bday_clean > 31 ] <- NA
+
+# Save the cleaned values back into the dataset
+C1survey_csv$bday <- bday_clean
+
+# Check the cleaned values
+table(C1survey_csv$bday, useNA = "ifany")
+
+
+```
+#I converted all birth day entries to text, removed non-numeric characters, converted them to integers, and set any invalid values (outside 1–31) to NA
+```{r}
+# Clean and recode bmonth
+
+# Convert to character to handle both words and numbers
+bmonth_raw <- as.character(C1survey_csv$bmonth)
+
+# Fix known spelling errors
+bmonth_raw[bmonth_raw == "Septemeber"] <- "September"
+
+# Make a lookup of month names to numbers (january=1 ... december=12)
+month_map <- setNames(1:12, tolower(month.name))
+
+# Try converting entries directly to numbers
+bmonth_num <- suppressWarnings(as.integer(bmonth_raw))
+
+# Also convert text names (October, December) to numbers using lookup
+bmonth_from_names <- month_map[tolower(bmonth_raw)]
+
+# Use whichever conversion worked
+bmonth_clean <- ifelse(is.na(bmonth_num), bmonth_from_names, bmonth_num)
+
+# Replace values outside 1–12 with NA
+bmonth_clean[ bmonth_clean < 1 | bmonth_clean > 12 ] <- NA
+
+# Save cleaned values back into dataset
+C1survey_csv$bmonth <- as.integer(bmonth_clean)
+
+# Check results
+table(C1survey_csv$bmonth, useNA = "ifany")
+
+```
+#Comments- I standardized birth month responses by fixing misspellings, converting both text ("August") and numeric ("8") responses to numbers (1–12), and replacing invalid values with NA.
+```{r}
+#confirming the values are integers
+
+str(C1survey_csv$bday)
+str(C1survey_csv$bmonth)
+
+#calculate median of bday and bmonth
+
+median(C1survey_csv$bday, na.rm = TRUE)
+median(C1survey_csv$bmonth, na.rm = TRUE)
+
+```
+#6. a. Create a new variable called bseason that gives the season according to Northern Meteorological season in which respondents were born (winter = 12/1 to 2/29, spring = 3/1 to 5/31, summer = 6/1 to 8/31, fall = 9/1 to 11/30). b. Using the table function, print a table of Seasons in the columns and bmonths in the rows that allows you to check that the coding is correct c. Sum the columns using the addmargins function to answer the question of how many classmates were born in each season? Include your answer in the code.
+```{r}
+# 6a) Create new variable bseason 
+
+# Extract the birth month column for easy reference
+m <- C1survey_csv$bmonth
+
+# Create an empty vector to store season names
+bseason <- rep(NA_character_, length(m))
+
+# Assign seasons based on month (Northern meteorological definitions)
+bseason[m %in% c(12, 1, 2)]  <- "Winter"   # Dec–Feb
+bseason[m %in% c(3, 4, 5)]   <- "Spring"   # Mar–May
+bseason[m %in% c(6, 7, 8)]   <- "Summer"   # Jun–Aug
+bseason[m %in% c(9, 10, 11)] <- "Fall"     # Sep–Nov
+
+# Save as an ordered factor inside the dataset
+C1survey_csv$bseason <- factor(
+  bseason,
+  levels = c("Winter", "Spring", "Summer", "Fall")
+)
+
+# Check
+table(C1survey_csv$bseason, useNA = "ifany")
+```
+
+
+```{r}
+# 6b) Table of months (rows) by seasons (columns) 
+tab_month_season <- table(C1survey_csv$bmonth, C1survey_csv$bseason)
+tab_month_season
+
+
+```
+
+
+```{r}
+# 6c) Count how many were born in each season 
+
+# Add column totals (margin = 2 = columns)
+tab_with_totals <- addmargins(tab_month_season, margin = 2)
+
+# Show the full table with totals
+tab_with_totals
+
+# Calculate column sums
+season_totals <- colSums(tab_month_season)
+
+cat("\nNumber of classmates born in each season:\n")
+print(season_totals)
+```
+
+Answer: There are 10 individuals born in the winter, 16 in the spring, 16 in the summer and 15 in the fall.
+
+#7. Pick your favorite variable or variables to analyze, come up with a question you want to answer with that variable or variables, generate the code, and provide an answer to your question. Describe what you did using comments (i.e. #’s).
+```{r}
+
+# I want to know what percentage of students chose each favorite season.
+# The variable I'm using is: fav_season
+
+# Create a frequency table of responses
+season_table <- table(C1survey_csv$fav_season)
+
+# Convert the counts into percentages
+season_percent <- prop.table(season_table) * 100
+
+# Combine counts and percentages into one data frame
+fav_season_summary <- data.frame(
+  Season = names(season_table),
+  Count = as.numeric(season_table),
+  Percent = round(as.numeric(season_percent), 1)
+)
+
+# Display the result
+fav_season_summary
+
+
+```
+#I analyzed the variable fav_season to see which season is most liked by our class.The most popular favorite seasons were Fall and Spring, each chosen by 43.1% of students.Summer was chosen by about 8.6%, and Winter by about 5.2%.
